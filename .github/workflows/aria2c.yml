@@ -1,34 +1,85 @@
-name: build-aria2-weekly
+name: build-aria2-daily
 
 on:
   schedule:
-    - cron: "0 0 */7 * *"
+    - cron: "0 0 * * *"
   workflow_dispatch:
 
 jobs:
-  build-windows-docker:
+  check-upstream:
     runs-on: ubuntu-22.04
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+      tag: ${{ steps.info.outputs.tag }}
+      filename: ${{ steps.info.outputs.filename }}
+      hash: ${{ steps.info.outputs.hash }}
+      date: ${{ steps.info.outputs.date }}
 
     steps:
-    - name: Checkout aria2
-      uses: actions/checkout@v4
+    - name: 📥 Checkout aria2
+      uses: actions/checkout@v5
       with:
         repository: aria2/aria2
         fetch-depth: 1
 
-    - name: Patch Dockerfile.mingw (replace GMP source + filename)
+    - name: 🔍 Get commit date + hash
+      id: info
+      run: |
+        HASH=$(git rev-parse --short HEAD)
+        DATE=$(git show -s --format=%cd --date=format:%Y%m%d HEAD)
+
+        TAG="${DATE}-${HASH}"
+        FILENAME="aria2c-${DATE}-${HASH}.exe"
+
+        echo "hash=$HASH" >> $GITHUB_OUTPUT
+        echo "date=$DATE" >> $GITHUB_OUTPUT
+        echo "tag=$TAG" >> $GITHUB_OUTPUT
+        echo "filename=$FILENAME" >> $GITHUB_OUTPUT
+
+    - name: 🔍 Check if release exists
+      id: compare
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        if gh release view "${{ steps.info.outputs.tag }}" >/dev/null 2>&1; then
+          echo "skip=true" >> $GITHUB_OUTPUT
+        else
+          echo "skip=false" >> $GITHUB_OUTPUT
+        fi
+
+  build-windows:
+    needs: check-upstream
+    if: needs.check-upstream.outputs.skip == 'false'
+    runs-on: ubuntu-22.04
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.check-upstream.outputs.tag }}
+      FILENAME: ${{ needs.check-upstream.outputs.filename }}
+      HASH: ${{ needs.check-upstream.outputs.hash }}
+      DATE: ${{ needs.check-upstream.outputs.date }}
+
+    steps:
+    - name: 📥 Checkout aria2
+      uses: actions/checkout@v5
+      with:
+        repository: aria2/aria2
+        fetch-depth: 1
+
+    - name: 🔧 Patch Dockerfile.mingw
       run: |
         sed -i 's|https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz|https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz|' Dockerfile.mingw
 
-    - name: Build Windows binary using Dockerfile.mingw
+    - name: 🏗️ Build Windows binary
       run: |
         docker build -f Dockerfile.mingw -t aria2-mingw .
         cid=$(docker create aria2-mingw)
-        docker cp "$cid":/aria2/src/aria2c.exe ./aria2c.exe
+        docker cp "$cid":/aria2/src/aria2c.exe "./${FILENAME}"
         docker rm "$cid"
 
-    - name: Upload Windows artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: aria2-windows
-        path: aria2c.exe
+    - name: 🚀 Publish Release
+      run: |
+        gh release create "${TAG}" \
+          "${FILENAME}" \
+          --title "aria2 ${DATE}-${HASH}" \
+          --notes "Automated aria2 Windows build from commit ${HASH}"
