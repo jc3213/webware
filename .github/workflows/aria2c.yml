@@ -1,4 +1,4 @@
-name: build-aria2-daily
+name: aria2-nightly-build
 
 on:
   schedule:
@@ -47,7 +47,7 @@ jobs:
           echo "skip=false" >> $GITHUB_OUTPUT
         fi
 
-  build-windows:
+  build-binaries:
     needs: check-upstream
     if: needs.check-upstream.outputs.skip == 'false'
     runs-on: ubuntu-22.04
