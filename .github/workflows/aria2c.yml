@@ -5,6 +5,9 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   check-upstream:
     runs-on: ubuntu-22.04
@@ -13,7 +16,6 @@ jobs:
       tag: ${{ steps.info.outputs.tag }}
       filename: ${{ steps.info.outputs.filename }}
       hash: ${{ steps.info.outputs.hash }}
-      date: ${{ steps.info.outputs.date }}
 
     steps:
     - name: 📥 Checkout upstream
@@ -29,10 +31,9 @@ jobs:
         DATE=$(git show -s --format=%cd --date=format:%Y%m%d HEAD)
 
         TAG="${DATE}-${HASH}"
-        FILENAME="aria2c-${DATE}-${HASH}.exe"
+        FILENAME="aria2c-${TAG}.exe"
 
         echo "hash=$HASH" >> $GITHUB_OUTPUT
-        echo "date=$DATE" >> $GITHUB_OUTPUT
         echo "tag=$TAG" >> $GITHUB_OUTPUT
         echo "filename=$FILENAME" >> $GITHUB_OUTPUT
 
@@ -57,7 +58,6 @@ jobs:
       TAG: ${{ needs.check-upstream.outputs.tag }}
       FILENAME: ${{ needs.check-upstream.outputs.filename }}
       HASH: ${{ needs.check-upstream.outputs.hash }}
-      DATE: ${{ needs.check-upstream.outputs.date }}
 
     steps:
     - name: 📥 Checkout current
@@ -83,5 +83,5 @@ jobs:
       run: |
         gh release create "${TAG}" \
           "${FILENAME}" \
-          --title "aria2 ${DATE}-${HASH}" \
-          --notes "Automated aria2 Windows build from commit ${HASH}"
+          --title "${TAG}" \
+          --notes "Automated aria2 Windows build from commit [${HASH}](https://github.com/aria2/aria2/commit/${HASH})"
