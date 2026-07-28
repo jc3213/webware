@@ -81,5 +81,7 @@ jobs:
       run: |
         gh release create "${TAG}" \
           "${FILENAME}" \
+          --repo "${GITHUB_REPOSITORY}" \
           --title "aria2 ${DATE}-${HASH}" \
           --notes "Automated aria2 Windows build from commit ${HASH}"
+
