@@ -16,13 +16,13 @@ jobs:
       date: ${{ steps.info.outputs.date }}
 
     steps:
-    - name: 📥 Checkout aria2
+    - name: 📥 Checkout upstream
       uses: actions/checkout@v5
       with:
         repository: aria2/aria2
         fetch-depth: 1
 
-    - name: 🔍 Get commit date + hash
+    - name: 🔍 Get latest commit info
       id: info
       run: |
         HASH=$(git rev-parse --short HEAD)
@@ -60,19 +60,21 @@ jobs:
       DATE: ${{ needs.check-upstream.outputs.date }}
 
     steps:
-    - name: 📥 Checkout aria2
+    - name: 📥 Checkout current
       uses: actions/checkout@v5
-      with:
-        repository: aria2/aria2
-        fetch-depth: 1
+
+    - name: 📥 Clone upstream source
+      run: |
+        git clone --depth=1 https://github.com/aria2/aria2.git upstream-aria2
+        cd upstream-aria2
 
     - name: 🔧 Patch Dockerfile.mingw
       run: |
-        sed -i 's|https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz|https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz|' Dockerfile.mingw
+        sed -i 's|https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz|https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz|' upstream-aria2/Dockerfile.mingw
 
     - name: 🏗️ Build Windows binary
       run: |
-        docker build -f Dockerfile.mingw -t aria2-mingw .
+        docker build -f upstream-aria2/Dockerfile.mingw -t aria2-mingw upstream-aria2
         cid=$(docker create aria2-mingw)
         docker cp "$cid":/aria2/src/aria2c.exe "./${FILENAME}"
         docker rm "$cid"
@@ -81,7 +83,5 @@ jobs:
       run: |
         gh release create "${TAG}" \
           "${FILENAME}" \
-          --repo "${GITHUB_REPOSITORY}" \
           --title "aria2 ${DATE}-${HASH}" \
           --notes "Automated aria2 Windows build from commit ${HASH}"
-
