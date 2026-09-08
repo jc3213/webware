@@ -7,8 +7,7 @@ on:
       - "d2data/AnimData.D2"
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   decompile:
@@ -25,14 +24,12 @@ jobs:
 
       - name: Decompile AnimData.D2 → JSON + TXT
         run: |
-          mkdir -p d2data
-          d2animdata decompile --json d2data/AnimData.D2 d2data/AnimData.json
-          d2animdata decompile --txt d2data/AnimData.D2 d2data/AnimData.txt
+          mkdir -p build
+          d2animdata decompile --json d2data/AnimData.D2 build/AnimData.json
+          d2animdata decompile --txt  d2data/AnimData.D2 build/AnimData.txt
 
-      - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v6
+      - name: Upload decompiled AnimData files
+        uses: actions/upload-artifact@v4
         with:
-          commit-message: "Decompile AnimData.D2 → JSON + TXT"
-          title: "Update AnimData: JSON + TXT generated"
-          body: "Automated decompile of AnimData.D2"
-          branch: "auto/decompile-animdata"
+          name: AnimData-decompiled
+          path: build/
