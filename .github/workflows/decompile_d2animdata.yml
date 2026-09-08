@@ -1,0 +1,38 @@
+name: Decompile AnimData.D2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "d2data/AnimData.D2"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python & d2animdata
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install d2animdata
+
+      - name: Decompile AnimData.D2 → JSON + TXT
+        run: |
+          mkdir -p d2data
+          d2animdata decompile --json d2data/AnimData.D2 d2data/AnimData.json
+          d2animdata decompile --txt d2data/AnimData.D2 d2data/AnimData.txt
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          commit-message: "Decompile AnimData.D2 → JSON + TXT"
+          title: "Update AnimData: JSON + TXT generated"
+          body: "Automated decompile of AnimData.D2"
+          branch: "auto/decompile-animdata"
