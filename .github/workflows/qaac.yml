@@ -16,9 +16,7 @@ jobs:
       run: choco install -y 7zip
 
     - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 18
+      uses: actions/setup-node@v7
 
     - name: Download latest qaac release
       run: |
@@ -73,13 +71,13 @@ jobs:
         find itunes64_dll -iname "icudt*.dll" -exec cp {} qaac-${QAAC_VERSION}-win64_portable/ \;
 
     - name: Upload win32 portable bundle
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: qaac-${{ env.QAAC_VERSION }}-win32_portable
         path: qaac-${{ env.QAAC_VERSION }}-win32_portable
 
     - name: Upload win64 portable bundle
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: qaac-${{ env.QAAC_VERSION }}-win64_portable
         path: qaac-${{ env.QAAC_VERSION }}-win64_portable
