@@ -1,36 +1,54 @@
 const aria2Bridge = (function() {
-    let index = 0;
+    let pending = new Map();
+    let count = 0;
 
-    const calls = {};
-    
-    window.addEventListener('message', (evnet) => {
-        let { aria2c, id, result } = event.data
-        if (aria2c === 'aria2c_response') {
-            calls[id]?.(result);
-            delete calls[id];
+    function broadcast(aria2c, params) {
+        let id = count++;
+
+        return new Promise(function(resolve, reject) {
+            let timer = setTimeout(function() {
+                pending.delete(id);
+                reject( new Error('"Download With Aria2" is either not installed, disabled, or lower than v4.17.0.3548.') );
+            }, 3000);
+
+            pending.set(id, function(result) {
+                clearTimeout(timer);
+                pending.delete(id);
+                resolve(result);
+            });
+
+            window.postMessage({ aria2c, id, params });
+        });
+    }
+
+    function listener(event) {
+        let message = event.data;
+
+        if (message.aria2c !== 'aria2c_response') {
+            return;
         }
-    });
+
+        let id = message.id;
+        let handler = pending.get(id);
+
+        if (handler !== undefined) {
+            handler(message.result);
+        }
+    }
+
+    if (typeof window.aria2BridgeListener === 'function') {
+        window.removeEventListener('message', window.aria2BridgeListener);
+    }
+
+    window.addEventListener('message', listener);
+    window.aria2BridgeListener = listener;
 
     return {
-        call(aria2c, params) {
-            return new Promise((resolve, reject) => {
-                let id = index++;
-                let timer = setTimeout(() => {
-                    delete this[id];
-                    reject(new Error('"Download With Aria2" is either not installed, disabled, or outdated (must be higher than v4.16.4.3450).'));
-                }, 3000);
-                calls[id] = function(result) {
-                    clearTimeout(timer);
-                    resolve(result);
-                };
-                window.postMessage({ aria2c, id, params });
-            });
-        },
         status() {
-            return this.call('aria2c_status');
+            return broadcast('aria2c_status');
         },
         download(params) {
-            return this.call('aria2c_download', params);
+            return broadcast('aria2c_download', params);
         }
     };
 })();
