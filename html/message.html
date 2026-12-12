@@ -35,54 +35,66 @@ textarea {
     <button>Run</button>
     <textarea disabled></textarea>
     <script>
+(function() {
 let count = 0;
-const calls = {};
 
-function messaging(aria2c, params) {
+const pending = new Map();
+
+function broadcast(aria2c, params) {
+    let id = count++;
+
     return new Promise(function(resolve, reject) {
-        let id = ++count;
         let timer = setTimeout(function() {
-            delete calls[id];
+            pending.delete(id);
             reject( new Error('"Download With Aria2" is either not installed, disabled, or lower than v4.17.0.3548.') );
         }, 3000);
-        calls[id] = function(result) {
+
+        pending.set(id, function(result) {
             clearTimeout(timer);
-            delete calls[id];
+            pending.delete(id);
             resolve(result);
-        };
+        });
+
         window.postMessage({ aria2c, id, params });
     });
-};
+}
 
 window.addEventListener('message', function(event) {
-    const { aria2c, id, result } = event.data;
-    if (aria2c === 'aria2c_response') {
-        calls[id]?.(result);
+    let message = event.data;
+
+    if (message.aria2c !== 'aria2c_response') {
+        return;
+    }
+
+    let id = message.id;
+    let handler = pending.get(id);
+
+    if (handler !== undefined) {
+        handler(message.result);
     }
 });
 
-const [testBtn, testResult] = document.body.children;
+const docBody = document.body.children;
+const testBtn = docBody[0];
+const testResult = docBody[1];
 
 function startTest() {
     testBtn.disabled = true;
     testResult.value = 'Evaluating if "Download With Aria2" is higher than v4.17.0.3548....';
-    setTimeout(() => messaging('aria2c_status').then(onSuccess).catch(onFailure), 1000);
-}
-
-function onSuccess(result) {
-    const { name, version } = result.system ?? result.manifest ?? result;
-    testResult.value = 'Extension Name: ' + name + '\nVersion: ' + version;
-    testBtn.disabled = false;
-}
-
-function onFailure(error) {
-    testResult.value = error;
-    testBtn.disabled = false;
+    setTimeout(() => broadcast('aria2c_status').then(function(result) {
+        const system = result.system || result.manifest || result;
+        testResult.value = 'Extension Name: ' + system.name + '\nVersion: ' + system.version;
+        testBtn.disabled = false;
+    }).catch(function(error) {
+        testResult.value = error;
+        testBtn.disabled = false;
+    }), 1000);
 }
 
 testBtn.addEventListener('click', startTest);
 
 startTest();
+})();
     </script>
 </body>
 </html>
